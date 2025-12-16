@@ -1,0 +1,133 @@
+openapi: 3.0.3
+info:
+  title: MGNREGA Dashboard API
+  version: "1.0.0"
+  description: API for MGNREGA Dashboard (state-level dataset, district fallback).
+servers:
+  - url: http://localhost:4000/api
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+  /states:
+    get:
+      summary: List states
+      responses:
+        '200':
+          description: list of states
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  states:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+                        code: { type: string }
+  /districts:
+    get:
+      summary: List districts (optional ?state_id filter)
+      parameters:
+        - name: state_id
+          in: query
+          schema:
+            type: integer
+          required: false
+          description: filter districts by state id
+      responses:
+        '200':
+          description: list of districts
+  /overview/{district_id}:
+    get:
+      summary: District overview (fallback to state)
+      parameters:
+        - name: district_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: overview object or null
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+  /history/{district_id}:
+    get:
+      summary: District historical time series (fallback to state history)
+      parameters:
+        - name: district_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: months
+          in: query
+          schema:
+            type: integer
+            default: 12
+      responses:
+        '200':
+          description: history array
+  /admin/trigger_fetch:
+    post:
+      summary: Admin: trigger fetch for a state or district (starts background job)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              anyOf:
+                - properties:
+                    state_id:
+                      type: integer
+                - properties:
+                    district_id:
+                      type: integer
+      responses:
+        '200':
+          description: accepted (background job started)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  triggered: { type: string }
+components:
+  schemas:
+    MgnregaMonthly:
+      type: object
+      properties:
+        id: { type: integer }
+        state_id: { type: integer }
+        district_id: { type: integer }
+        year_month: { type: string, example: '2025-10' }
+        workers_paid: { type: integer }
+        person_days: { type: integer }
+        funds_released: { type: number }
+        funds_utilized: { type: number }
+        avg_days_per_worker: { type: number }
+        last_fetch: { type: string, format: date-time }
